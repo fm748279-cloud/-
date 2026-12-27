@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>توزيع نواعم: لوحة المستودع</title>
+<style>
+:root{--bg:#f7f5f6;--card:#fff;--fg:#241a1f;--mut:#6e6168;--line:#e4dcdf;--ac:#7a1f3d;--acs:#f3e3e9;--ok:#1f6b3a;--oks:#e1f1e6;--bad:#9b2226;--bads:#f9e1e2;--warn:#8a5a0e;--warns:#fbeedb;--star:#fff1bf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Tahoma,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 12px 60px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:19px;color:var(--ac)}
+.meta{font-size:12px;color:var(--mut);margin:2px 0 8px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none;font:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.bar{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+select,input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}
+input{flex:1}
+.btn{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--ac);color:var(--ac);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nm{font-weight:700}
+.k{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:var(--acs);color:var(--ac)}
+.tag.star{background:var(--star);color:#6b4a00}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px}
+th,td{border:1px solid var(--line);padding:4px 6px;text-align:center;font-size:13px}
+th{background:var(--acs);color:var(--ac);font-weight:700}
+td.l{text-align:right}
+.need{background:var(--bads);color:var(--bad);font-weight:700}
+.send{background:var(--oks);color:var(--ok);font-weight:700}
+.miss{background:var(--warns);color:var(--warn)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.sum b{display:block;font-size:20px;color:var(--ac)}
+.sum span{font-size:12px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:6px 0}
+.rules li{margin:6px 0}
+.chk{width:22px;height:22px}
+.done{opacity:.45;text-decoration:line-through}
+.empty{color:var(--mut);text-align:center;padding:30px 0}
+@media print{header .tabs,.bar,.btn{display:none!important}header{position:static}body{background:#fff}.card{break-inside:avoid;border-color:#bbb}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>لوحة المستودع: التوزيع الثابت</h1>
+  <div class="meta" id="meta">يحمّل…</div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main id="main"></main>
+</div>
+<script>
+const TABS=[['pick','جهّز الآن'],['branch','رف كل فرع'],['acc','النقاب والطرح'],['make','ناقص بالمستودع'],['stuck','تحويلات معلّقة'],['rules','القواعد']];
+const SZ=['52','54','56','58'];
+let D=null,tab='pick',br=null,q='';
+const st={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const match=(x)=>!q||(x.n+' '+x.k).includes(q);
+
+function tabs(){
+  const t=document.getElementById('tabs');t.innerHTML='';
+  TABS.forEach(([id,label])=>{const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',id===tab);b.onclick=()=>{tab=id;st.set('tab',tab);render()};t.appendChild(b)});
+}
+function bar(withBranch){
+  let h='<div class="bar">';
+  if(withBranch){h+='<select id="br">'+D.BR.map(b=>`<option ${b===br?'selected':''}>${b}</option>`).join('')+'</select>'}
+  h+=`<input id="q" placeholder="ابحث باسم الموديل أو الكود" value="${esc(q)}"><button class="btn" onclick="print()">طباعة</button></div>`;
+  return h;
+}
+function wire(){
+  const s=document.getElementById('br');if(s)s.onchange=e=>{br=e.target.value;st.set('br',br);render()};
+  const i=document.getElementById('q');if(i){i.oninput=e=>{q=e.target.value.trim();renderBody()};}
+}
+function render(){tabs();const m=document.getElementById('main');
+  const withBr=['pick','branch','acc'].includes(tab);
+  m.innerHTML=(['rules'].includes(tab)?'':bar(withBr))+'<div id="body"></div>';wire();renderBody()}
+function renderBody(){const b=document.getElementById('body');b.innerHTML='';b.appendChild(el(({pick,branch,acc,make,stuck,rules})[tab]()))}
+
+function pick(){
+  const done=st.get('done-'+D.built,{});
+  let items=[];
+  D.G.forEach(g=>{const x=g.br[br];if(!x)return;SZ.forEach((z,i)=>{if(x.s[i]>0)items.push({k:g.k,n:g.n,z,q:x.s[i]})})});
+  D.A.forEach(a=>{const x=a.br[br];if(x&&x.s>0)items.push({k:a.k,n:a.n,z:'—',q:x.s})});
+  const tot=items.reduce((s,x)=>s+x.q,0);
+  const miss=D.G.reduce((s,g)=>{const x=g.br[br];return s+(x?x.n.reduce((a,v,i)=>a+v-x.s[i],0):0)},0);
+  let h=`<div class="sum"><div><b>${tot}</b><span>قطعة تطلع لـ${br} الحين</span></div><div><b>${miss}</b><span>ناقصة ما هي في المستودع</span></div></div>`;
+  h+=`<p class="note">هذا الناقص عن الرف الثابت، من الموجود في المستودع بس. أشّر ✓ على اللي جهّزته.</p>`;
+  items=items.filter(match);
+  if(!items.length)return h+'<div class="empty">ما فيه شي يطلع لهذا الفرع الحين.</div>';
+  h+='<table><tr><th>✓</th><th>الكود</th><th class="l">الصنف</th><th>المقاس</th><th>الكمية</th></tr>';
+  items.forEach(x=>{const id=br+x.k+x.z;h+=`<tr class="${done[id]?'done':''}"><td><input type="checkbox" class="chk" ${done[id]?'checked':''} onchange="tick('${id}',this)"></td><td>${x.k}</td><td class="l">${esc(x.n)}</td><td>${x.z}</td><td><b>${x.q}</b></td></tr>`});
+  return h+'</table>';
+}
+function tick(id,c){const k='done-'+D.built;const d=st.get(k,{});d[id]=c.checked;st.set(k,d);c.closest('tr').classList.toggle('done',c.checked)}
+
+function branch(){
+  const L=D.G.filter(g=>g.br[br]&&match(g));
+  const pcs=L.reduce((s,g)=>s+g.br[br].t.reduce((a,b)=>a+b,0),0);
+  let h=`<div class="sum"><div><b>${L.length}</b><span>موديل على رف ${br}</span></div><div><b>${pcs}</b><span>قطعة الحد الثابت</span></div></div>`;
+  h+=`<p class="note">كل موديل: الثابت = كم لازم يكون دايم · الموجود = رصيد الفرع واللي في الطريق · أحمر = ناقص · أخضر = يطلع من المستودع الحين · برتقالي = ناقص وما هو بالمستودع.</p>`;
+  L.forEach(g=>{const x=g.br[br];
+    h+=`<div class="card"><div class="row"><span class="nm">${esc(g.n)}</span><span class="tag ${g.g==='بيّاع'?'star':''}">${g.g} · ${g.r}/شهر</span></div><div class="k">كود ${g.k}</div>
+    <table><tr><th></th>${SZ.map(z=>`<th>${z}</th>`).join('')}</tr>
+    <tr><td>الثابت</td>${x.t.map(v=>`<td>${v||'–'}</td>`).join('')}</tr>
+    <tr><td>الموجود</td>${x.h.map((v,i)=>`<td class="${x.n[i]?'need':''}">${Math.max(0,v)}</td>`).join('')}</tr>
+    <tr><td>يطلع الحين</td>${x.s.map((v,i)=>`<td class="${v?'send':(x.n[i]?'miss':'')}">${v||(x.n[i]?'ناقص':'')}</td>`).join('')}</tr></table></div>`});
+  return h||'<div class="empty">لا شي</div>';
+}
+function acc(){
+  const L=D.A.filter(a=>a.br[br]&&match(a));
+  if(!L.length)return '<div class="empty">ما فيه نقاب أو طرح ثابتة لهذا الفرع.</div>';
+  let h=`<p class="note">الحد الثابت بالحبة (يكفي حوالي 3 أسابيع من بيع الفرع).</p><table><tr><th>الكود</th><th class="l">الصنف</th><th>الثابت</th><th>الموجود</th><th>يطلع الحين</th></tr>`;
+  L.forEach(a=>{const x=a.br[br];h+=`<tr><td>${a.k}</td><td class="l">${esc(a.n)}</td><td>${x.t}</td><td class="${x.n?'need':''}">${Math.max(0,x.h)}</td><td class="${x.s?'send':(x.n?'miss':'')}">${x.s||(x.n?'ناقص':'')}</td></tr>`});
+  return h+'</table>';
+}
+function make(){
+  const L=D.G.filter(g=>g.short.some(v=>v>0)&&match(g)).sort((a,b)=>b.short.reduce((s,v)=>s+v,0)-a.short.reduce((s,v)=>s+v,0));
+  const tot=L.reduce((s,g)=>s+g.short.reduce((a,b)=>a+b,0),0);
+  let h=`<div class="sum"><div><b>${tot}</b><span>قطعة ناقصة على الرفوف وما هي بالمستودع</span></div><div><b>${L.length}</b><span>موديل</span></div></div><p class="note">هذي تنتظر المصنع. لا تتحول من فرع لفرع إلا بقرار الإدارة.</p>`;
+  h+='<table><tr><th>الكود</th><th class="l">الموديل</th>'+SZ.map(z=>`<th>${z}</th>`).join('')+'<th>المجموع</th></tr>';
+  L.forEach(g=>{h+=`<tr><td>${g.k}</td><td class="l">${esc(g.n)}</td>${g.short.map(v=>`<td>${v||''}</td>`).join('')}<td><b>${g.short.reduce((a,b)=>a+b,0)}</b></td></tr>`});
+  return h+'</table>';
+}
+function stuck(){
+  const L=D.stuck.filter(s=>!q||(s.no+s.src+s.dst).includes(q));
+  let h=`<p class="note">تحويلات مضى عليها 3 أيام وفوق وما تم استلامها. «تم الإخراج» = طلعت وما استلمها الفرع في معين · «مرحلة» = لسا ما طلعت.</p><table><tr><th>رقم التحويل</th><th>من</th><th>إلى</th><th>الحالة</th><th>التاريخ</th><th>أيام</th><th>قطع</th></tr>`;
+  L.forEach(s=>{h+=`<tr><td>${s.no}</td><td>${esc(s.src)}</td><td>${esc(s.dst)}</td><td>${s.st}</td><td>${s.date}</td><td class="${s.days>=10?'need':''}">${s.days}</td><td>${s.q}</td></tr>`});
+  return h+'</table>';
+}
+function rules(){
+  return `<div class="card rules"><ol>
+  <li>الرقم في «رف كل فرع» هو <b>الحد الثابت</b>: كم لازم يكون دايم على الرف. مو كمية ترسلها كل مرة.</li>
+  <li>كل ما الفرع يبيع، رجّع رصيده للحد الثابت في التحويل الجاي. «جهّز الآن» يحسبها لك.</li>
+  <li>لا ترسل مقاس 50 ولا 60 لأي فرع (تفصيل حسب الطلب).</li>
+  <li>الموديل يوصل بمقاساته مع بعض. لا ترسل مقاس واحد إذا الفرع ما عنده الباقي.</li>
+  <li>أي موديل مو في اللوحة ما ينرسل للفروع إلا بقرار الإدارة (جديد أو تجربة).</li>
+  <li>الأولوية للبيّاع (المظلل الأصفر)، وللفروع الكبيرة: أبها، كادي، موجان، جيزان، حائل، بارك أفينيو، المتجر.</li>
+  <li>العثيم والمدينة ما فتحت، ما هي في اللوحة.</li>
+  <li>اللوحة تتحدّث مع كل ملف مبيعات أو جرد أو تحويلات. التاريخ فوق يقول آخر تحديث.</li></ol></div>`;
+}
+fetch('dist.json?'+Date.now()).then(r=>r.json()).then(d=>{D=d;br=st.get('br',d.BR[0]);if(!d.BR.includes(br))br=d.BR[0];tab=st.get('tab','pick');
+  document.getElementById('meta').textContent=`مبيعات لين ${d.sales_to} · جرد ${d.asof} · تحويلات لين ${d.trf_to} · تحدّث ${d.built}`;render()})
+.catch(()=>{document.getElementById('meta').textContent='ما قدرت أحمل البيانات، حدّث الصفحة.'});
+</script>
+</body>
+</html>
