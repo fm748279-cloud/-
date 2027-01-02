@@ -83,17 +83,17 @@ function renderBody(){const b=document.getElementById('body');b.innerHTML='';b.a
 
 function pick(){
   const done=st.get('done-'+D.built,{});
-  let items=[];
-  D.G.forEach(g=>{const x=g.br[br];if(!x)return;SZ.forEach((z,i)=>{if(x.s[i]>0)items.push({k:g.k,n:g.n,z,q:x.s[i]})})});
-  D.A.forEach(a=>{const x=a.br[br];if(x&&x.s>0)items.push({k:a.k,n:a.n,z:'—',q:x.s})});
+  let items=(D.P&&D.P[br])?D.P[br].slice():[];
   const tot=items.reduce((s,x)=>s+x.q,0);
-  const miss=D.G.reduce((s,g)=>{const x=g.br[br];return s+(x?x.n.reduce((a,v,i)=>a+v-x.s[i],0):0)},0);
-  let h=`<div class="sum"><div><b>${tot}</b><span>قطعة تطلع لـ${br} الحين</span></div><div><b>${miss}</b><span>ناقصة ما هي في المستودع</span></div></div>`;
-  h+=`<p class="note">هذا الناقص عن الرف الثابت، من الموجود في المستودع بس. أشّر ✓ على اللي جهّزته.</p>`;
+  const by={};items.forEach(x=>{const c=x.c==='خمار'?'طرحة':x.c;by[c]=(by[c]||0)+x.q});
+  let h=`<div class="sum"><div><b>${tot}</b><span>قطعة تطلع لـ${br} الحين</span></div><div><b>${items.length}</b><span>سطر</span></div></div>`;
+  h+=`<p class="note">${['عباية','طقم','فستان','طرحة','نقاب'].filter(c=>by[c]).map(c=>c+' '+by[c]).join(' · ')||''} — نفس أرقام «تحريك المقاسات». أشّر ✓ على اللي جهّزته.</p>`;
   items=items.filter(match);
   if(!items.length)return h+'<div class="empty">ما فيه شي يطلع لهذا الفرع الحين.</div>';
   h+='<table><tr><th>✓</th><th>الكود</th><th class="l">الصنف</th><th>المقاس</th><th>الكمية</th></tr>';
-  items.forEach(x=>{const id=br+x.k+x.z;h+=`<tr class="${done[id]?'done':''}"><td><input type="checkbox" class="chk" ${done[id]?'checked':''} onchange="tick('${id}',this)"></td><td>${x.k}</td><td class="l">${esc(x.n)}</td><td>${x.z}</td><td><b>${x.q}</b></td></tr>`});
+  let last='';
+  items.forEach(x=>{const c=x.c==='خمار'?'طرحة':x.c;if(c!==last){h+=`<tr><td colspan="5" class="l"><b>${c}</b></td></tr>`;last=c}
+    const id=br+x.k+x.z;h+=`<tr class="${done[id]?'done':''}"><td><input type="checkbox" class="chk" ${done[id]?'checked':''} onchange="tick('${id}',this)"></td><td>${x.k}</td><td class="l">${esc(x.n)}</td><td>${x.z}</td><td><b>${x.q}</b></td></tr>`});
   return h+'</table>';
 }
 function tick(id,c){const k='done-'+D.built;const d=st.get(k,{});d[id]=c.checked;st.set(k,d);c.closest('tr').classList.toggle('done',c.checked)}
@@ -135,7 +135,7 @@ function stuck(){
 function rules(){
   return `<div class="card rules"><ol>
   <li>الرقم في «رف كل فرع» هو <b>الحد الثابت</b>: كم لازم يكون دايم على الرف. مو كمية ترسلها كل مرة.</li>
-  <li>كل ما الفرع يبيع، رجّع رصيده للحد الثابت في التحويل الجاي. «جهّز الآن» يحسبها لك.</li>
+  <li>«جهّز الآن» = تحويلات المستودع من المحرك (عبايات، أطقم، فساتين، طرح، نقاب)، نفس أرقام «تحريك المقاسات».</li>
   <li>لا ترسل مقاس 50 ولا 60 لأي فرع (تفصيل حسب الطلب).</li>
   <li>الموديل يوصل بمقاساته مع بعض. لا ترسل مقاس واحد إذا الفرع ما عنده الباقي.</li>
   <li>أي موديل مو في اللوحة ما ينرسل للفروع إلا بقرار الإدارة (جديد أو تجربة).</li>
