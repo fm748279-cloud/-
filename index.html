@@ -460,7 +460,13 @@ let VIEW='search';
 function setView(v){VIEW=v;for(const k of ['search','models','moves','opt'])$('#v-'+k).setAttribute('aria-pressed',v===k);$('#mv').hidden=v!=='models';$('#mvv').hidden=v!=='moves';$('#optv').hidden=v!=='opt';$('#out').hidden=v!=='search';$('#f').hidden=v!=='search';$('#loc').hidden=v==='models'||v==='opt';if(v==='models')renderModels();if(v==='moves')renderMoves();if(v==='opt')renderOpt();try{localStorage.setItem('nv',v)}catch(e){}}
 function renderOpt(){const O=DATA&&DATA.opt,box=$('#optv');if(!O){box.innerHTML=`<p class="hint">${t('الخطة المحسّنة ما انحسبت لهالتحديث.')}</p>`;return}
   const S=O.summary,esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let h=`<p class="hint">${t('نموذج رياضي واحد يحسب التصنيع والتوزيع من المستودع مع بعض، بحدود طاقة المصنع والمخمل وطلعة المستودع. خيار ثاني جنب الخطة الحالية.')}</p>`;
+  let h='';
+  const R=(DATA.ramadan||[]).slice().sort((a,b)=>b.q-a.q);
+  if(R.length){const G=R.filter(r=>['عباية','طقم','فستان'].includes(r.cat)),A=R.filter(r=>!['عباية','طقم','فستان'].includes(r.cat));
+    h+=`<h3 style="margin:6px 0 8px">${t('خطة رمضان')}: ${fa(R.reduce((a,r)=>a+r.q,0))} ${t('قطعة')}</h3><p class="hint">${t('المجموع اللي لازم يكون جاهز قبل 1 فبراير. أمر المصنع الأسبوعي (30 يوم) جزء منه، والباقي يطلع في الأوامر الجاية.')}</p>`;
+    h+=`<details open><summary>${t('عبايات وأطقم وفساتين')} · ${fa(G.reduce((a,r)=>a+r.q,0))}</summary><table class="opt"><tr><th>${t('الموديل')}</th><th>52</th><th>54</th><th>56</th><th>58</th><th>${t('المجموع')}</th></tr>${G.map(r=>`<tr><td>${esc(r.name)}</td>${['52','54','56','58'].map(k=>`<td>${r.sizes[k]?fa(r.sizes[k]):''}</td>`).join('')}<td><b>${fa(r.q)}</b></td></tr>`).join('')}</table></details>`;
+    h+=`<details><summary>${t('النقاب والطرح')} · ${fa(A.reduce((a,r)=>a+r.q,0))}</summary><table class="opt">${A.map(r=>`<tr><td>${esc(r.name)}</td><td><b>${fa(r.q)}</b></td></tr>`).join('')}</table></details><hr style="margin:18px 0">`}
+  h+=`<p class="hint">${t('نموذج رياضي واحد يحسب التصنيع والتوزيع من المستودع مع بعض، بحدود طاقة المصنع والمخمل وطلعة المستودع. خيار ثاني جنب الخطة الحالية.')}</p>`;
   h+=`<div class="l"><span class="tag t-come">${t('تصنيع')}: ${fa(S.opt_make)} ${t('قطعة')} (${t('الحالية')} ${fa(S.eng_make)})</span><span class="tag t-ask">${t('من المستودع للفروع')}: ${fa(S.opt_send)} (${t('الحالية')} ${fa(S.eng_send)})</span><span class="tag t-mfg">${t('مخمل')}: ${fa(S.velvet_pcs)}</span></div>`;
   h+=`<h3 style="margin:18px 0 8px">${t('التصنيع')}</h3><table class="opt"><tr><th>${t('الموديل')}</th><th>52</th><th>54</th><th>56</th><th>58</th><th>${t('المجموع')}</th></tr>`;
   const mk=[...O.make].sort((a,b)=>Object.values(b.sizes).reduce((x,y)=>x+y,0)-Object.values(a.sizes).reduce((x,y)=>x+y,0));
